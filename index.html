@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>평단가 수익률 비교기</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
+    * { box-sizing: border-box; }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+      min-height: 100vh;
+      color: #e2e8f0;
+    }
+
+    .glass {
+      background: rgba(255, 255, 255, 0.05);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 1.25rem;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+    }
+
+    .input-field {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 0.6rem;
+      padding: 0.55rem 0.9rem;
+      color: #f1f5f9;
+      width: 100%;
+      font-size: 0.95rem;
+      transition: border-color 0.2s, box-shadow 0.2s;
+      outline: none;
+    }
+
+    .input-field:focus {
+      border-color: #818cf8;
+      box-shadow: 0 0 0 3px rgba(129, 140, 248, 0.25);
+    }
+
+    .input-field::placeholder { color: #64748b; }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #6366f1, #8b5cf6);
+      color: #fff;
+      font-weight: 600;
+      border: none;
+      border-radius: 0.7rem;
+      padding: 0.65rem 2rem;
+      cursor: pointer;
+      font-size: 0.95rem;
+      transition: opacity 0.2s, transform 0.15s, box-shadow 0.2s;
+      box-shadow: 0 4px 15px rgba(99, 102, 241, 0.45);
+      letter-spacing: 0.02em;
+    }
+
+    .btn-primary:hover {
+      opacity: 0.92;
+      transform: translateY(-1px);
+      box-shadow: 0 6px 20px rgba(99, 102, 241, 0.6);
+    }
+
+    .btn-primary:active { transform: translateY(0); }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.3rem 0.75rem;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+    }
+
+    .badge-a {
+      background: rgba(99, 102, 241, 0.25);
+      color: #a5b4fc;
+      border: 1px solid rgba(99, 102, 241, 0.4);
+    }
+
+    .badge-b {
+      background: rgba(236, 72, 153, 0.2);
+      color: #f9a8d4;
+      border: 1px solid rgba(236, 72, 153, 0.35);
+    }
+
+    .dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    .stat-card {
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 0.9rem;
+      padding: 1rem 1.2rem;
+    }
+
+    .stat-value {
+      font-size: 1.4rem;
+      font-weight: 700;
+      line-height: 1.2;
+    }
+
+    .positive { color: #34d399; }
+    .negative { color: #f87171; }
+    .neutral  { color: #94a3b8; }
+
+    label {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: 500;
+      color: #94a3b8;
+      margin-bottom: 0.35rem;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .divider {
+      height: 1px;
+      background: rgba(255,255,255,0.08);
+      margin: 1.25rem 0;
+    }
+
+    #chartWrapper {
+      position: relative;
+      height: 380px;
+    }
+
+    .zero-line-label {
+      font-size: 0.7rem;
+      color: #64748b;
+    }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.15); border-radius: 3px; }
+  </style>
+</head>
+<body class="py-10 px-4">
+
+  <div class="max-w-3xl mx-auto space-y-6">
+
+    <!-- Header -->
+    <div class="text-center">
+      <h1 class="text-3xl font-bold tracking-tight bg-clip-text text-transparent"
+          style="background-image: linear-gradient(135deg,#a5b4fc,#f9a8d4);">
+        평단가 수익률 비교기
+      </h1>
+      <p class="text-slate-400 mt-1 text-sm">두 평단가의 수익률(%)을 구간별로 시각화합니다</p>
+    </div>
+
+    <!-- Input Panel -->
+    <div class="glass p-6">
+      <h2 class="text-base font-semibold mb-4 text-slate-200">입력 설정</h2>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+        <!-- A -->
+        <div>
+          <label>
+            <span class="badge badge-a"><span class="dot" style="background:#818cf8"></span>투자자 A 평단가</span>
+          </label>
+          <input id="avgA" type="number" class="input-field mt-1" placeholder="예: 50000" value="50000" min="1" />
+        </div>
+
+        <!-- B -->
+        <div>
+          <label>
+            <span class="badge badge-b"><span class="dot" style="background:#f472b6"></span>투자자 B 평단가</span>
+          </label>
+          <input id="avgB" type="number" class="input-field mt-1" placeholder="예: 75000" value="75000" min="1" />
+        </div>
+
+        <!-- Range Start -->
+        <div>
+          <label>주가 범위 시작가 (원)</label>
+          <input id="priceStart" type="number" class="input-field" placeholder="예: 30000" value="30000" min="1" />
+        </div>
+
+        <!-- Range End -->
+        <div>
+          <label>주가 범위 종료가 (원)</label>
+          <input id="priceEnd" type="number" class="input-field" placeholder="예: 120000" value="120000" min="1" />
+        </div>
+
+        <!-- Step -->
+        <div class="sm:col-span-2">
+          <label>주가 단위 (원 단위로 몇 원씩)</label>
+          <input id="priceStep" type="number" class="input-field" placeholder="예: 1000" value="1000" min="1" />
+        </div>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="flex justify-center">
+        <button class="btn-primary" onclick="renderChart()">그래프 생성</button>
+      </div>
+    </div>
+
+    <!-- Stats -->
+    <div id="statsSection" class="grid grid-cols-2 sm:grid-cols-4 gap-3 hidden">
+      <div class="stat-card">
+        <div class="text-xs text-slate-400 mb-1">A 손익분기점</div>
+        <div class="stat-value neutral" id="bepA">—</div>
+        <div class="text-xs text-slate-500 mt-0.5">0% 수익률</div>
+      </div>
+      <div class="stat-card">
+        <div class="text-xs text-slate-400 mb-1">B 손익분기점</div>
+        <div class="stat-value neutral" id="bepB">—</div>
+        <div class="text-xs text-slate-500 mt-0.5">0% 수익률</div>
+      </div>
+      <div class="stat-card">
+        <div class="text-xs text-slate-400 mb-1">A 최고 수익률</div>
+        <div class="stat-value positive" id="maxA">—</div>
+        <div class="text-xs text-slate-500 mt-0.5" id="maxAPrice">—</div>
+      </div>
+      <div class="stat-card">
+        <div class="text-xs text-slate-400 mb-1">B 최고 수익률</div>
+        <div class="stat-value positive" id="maxB">—</div>
+        <div class="text-xs text-slate-500 mt-0.5" id="maxBPrice">—</div>
+      </div>
+    </div>
+
+    <!-- Chart Panel -->
+    <div class="glass p-6">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-base font-semibold text-slate-200">수익률 그래프</h2>
+        <div class="flex gap-3">
+          <span class="badge badge-a"><span class="dot" style="background:#818cf8"></span>투자자 A</span>
+          <span class="badge badge-b"><span class="dot" style="background:#f472b6"></span>투자자 B</span>
+        </div>
+      </div>
+      <div id="chartWrapper">
+        <canvas id="returnChart"></canvas>
+        <div id="emptyState"
+             class="absolute inset-0 flex flex-col items-center justify-center text-slate-500">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-12 h-12 mb-3 opacity-40"
+               fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                  d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
+          </svg>
+          <p class="text-sm">위 설정 후 <strong class="text-slate-400">그래프 생성</strong>을 눌러주세요</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Formula -->
+    <div class="glass px-6 py-4 text-xs text-slate-400 text-center">
+      사용 공식 &nbsp;→&nbsp;
+      <span class="font-mono text-indigo-300">수익률(%) = ((현재주가 − 평단가) ÷ 평단가) × 100</span>
+    </div>
+
+  </div>
+
+  <script>
+    let chartInstance = null;
+
+    function calcReturn(price, avg) {
+      return ((price - avg) / avg) * 100;
+    }
+
+    function fmt(n) {
+      return n.toLocaleString('ko-KR') + '원';
+    }
+
+    function renderChart() {
+      const avgA     = parseFloat(document.getElementById('avgA').value);
+      const avgB     = parseFloat(document.getElementById('avgB').value);
+      const start    = parseFloat(document.getElementById('priceStart').value);
+      const end      = parseFloat(document.getElementById('priceEnd').value);
+      const step     = parseFloat(document.getElementById('priceStep').value);
+
+      // Validate
+      if ([avgA, avgB, start, end, step].some(v => isNaN(v) || v <= 0)) {
+        alert('모든 값을 올바르게 입력해 주세요. (0보다 큰 숫자)');
+        return;
+      }
+      if (start >= end) {
+        alert('종료가는 시작가보다 커야 합니다.');
+        return;
+      }
+      if (step > (end - start)) {
+        alert('단위가 너무 큽니다. 더 작은 단위를 입력해 주세요.');
+        return;
+      }
+
+      const labels = [];
+      const dataA  = [];
+      const dataB  = [];
+
+      for (let p = start; p <= end + 1e-9; p += step) {
+        const price = Math.round(p);
+        labels.push(fmt(price));
+        dataA.push(parseFloat(calcReturn(price, avgA).toFixed(2)));
+        dataB.push(parseFloat(calcReturn(price, avgB).toFixed(2)));
+      }
+
+      // Stats
+      document.getElementById('statsSection').classList.remove('hidden');
+      document.getElementById('bepA').textContent = fmt(avgA);
+      document.getElementById('bepB').textContent = fmt(avgB);
+
+      const maxRetA = Math.max(...dataA);
+      const maxRetB = Math.max(...dataB);
+      const maxPriceA = Math.round(start + dataA.indexOf(maxRetA) * step);
+      const maxPriceB = Math.round(start + dataB.indexOf(maxRetB) * step);
+
+      document.getElementById('maxA').textContent = maxRetA.toFixed(2) + '%';
+      document.getElementById('maxB').textContent = maxRetB.toFixed(2) + '%';
+      document.getElementById('maxAPrice').textContent = '@ ' + fmt(maxPriceA);
+      document.getElementById('maxBPrice').textContent = '@ ' + fmt(maxPriceB);
+
+      // Hide empty state
+      document.getElementById('emptyState').style.display = 'none';
+
+      // Destroy old chart
+      if (chartInstance) { chartInstance.destroy(); }
+
+      const ctx = document.getElementById('returnChart').getContext('2d');
+
+      // Gradient A
+      const gradA = ctx.createLinearGradient(0, 0, 0, 380);
+      gradA.addColorStop(0, 'rgba(129,140,248,0.35)');
+      gradA.addColorStop(1, 'rgba(129,140,248,0)');
+
+      // Gradient B
+      const gradB = ctx.createLinearGradient(0, 0, 0, 380);
+      gradB.addColorStop(0, 'rgba(244,114,182,0.3)');
+      gradB.addColorStop(1, 'rgba(244,114,182,0)');
+
+      chartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: `투자자 A (평단가 ${fmt(avgA)})`,
+              data: dataA,
+              borderColor: '#818cf8',
+              backgroundColor: gradA,
+              borderWidth: 2.5,
+              pointRadius: labels.length <= 30 ? 4 : 0,
+              pointHoverRadius: 7,
+              pointBackgroundColor: '#818cf8',
+              pointBorderColor: '#1e1b4b',
+              pointBorderWidth: 2,
+              tension: 0.35,
+              fill: true,
+            },
+            {
+              label: `투자자 B (평단가 ${fmt(avgB)})`,
+              data: dataB,
+              borderColor: '#f472b6',
+              backgroundColor: gradB,
+              borderWidth: 2.5,
+              pointRadius: labels.length <= 30 ? 4 : 0,
+              pointHoverRadius: 7,
+              pointBackgroundColor: '#f472b6',
+              pointBorderColor: '#1e1b4b',
+              pointBorderWidth: 2,
+              tension: 0.35,
+              fill: true,
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: {
+            mode: 'index',
+            intersect: false,
+          },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: 'rgba(15,12,41,0.92)',
+              borderColor: 'rgba(255,255,255,0.12)',
+              borderWidth: 1,
+              titleColor: '#94a3b8',
+              bodyColor: '#e2e8f0',
+              padding: 12,
+              cornerRadius: 10,
+              titleFont: { size: 11, weight: '500' },
+              bodyFont:  { size: 13, weight: '600' },
+              callbacks: {
+                title(items) {
+                  return '주가: ' + items[0].label;
+                },
+                label(item) {
+                  const val = item.raw;
+                  const sign = val >= 0 ? '+' : '';
+                  const icon = val >= 0 ? '▲' : '▼';
+                  return `  ${item.dataset.label.split(' ')[1]}  ${icon} ${sign}${val.toFixed(2)}%`;
+                },
+                labelColor(item) {
+                  return {
+                    borderColor: item.datasetIndex === 0 ? '#818cf8' : '#f472b6',
+                    backgroundColor: item.datasetIndex === 0 ? '#818cf8' : '#f472b6',
+                    borderRadius: 4,
+                  };
+                },
+              },
+            },
+          },
+          scales: {
+            x: {
+              grid: {
+                color: 'rgba(255,255,255,0.05)',
+                drawTicks: false,
+              },
+              ticks: {
+                color: '#64748b',
+                font: { size: 10 },
+                maxRotation: 45,
+                maxTicksLimit: 12,
+              },
+              border: { color: 'rgba(255,255,255,0.08)' },
+            },
+            y: {
+              grid: {
+                color(ctx) {
+                  return ctx.tick.value === 0
+                    ? 'rgba(255,255,255,0.25)'
+                    : 'rgba(255,255,255,0.05)';
+                },
+                drawTicks: false,
+                lineWidth(ctx) {
+                  return ctx.tick.value === 0 ? 1.5 : 1;
+                },
+              },
+              ticks: {
+                color: '#64748b',
+                font: { size: 10 },
+                callback: v => v.toFixed(0) + '%',
+              },
+              border: { color: 'rgba(255,255,255,0.08)' },
+            },
+          },
+          animation: {
+            duration: 600,
+            easing: 'easeInOutQuart',
+          },
+        },
+      });
+    }
+
+    // Auto-render on load
+    window.addEventListener('DOMContentLoaded', renderChart);
+  </script>
+</body>
+</html>
